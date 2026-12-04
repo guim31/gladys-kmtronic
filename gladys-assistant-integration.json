@@ -522,7 +522,7 @@
         "en": "The relays of a KMtronic board, its temperatures, and a button to switch or pulse a relay.",
         "fr": "Les relais d'une carte KMtronic, ses températures et un bouton pour commuter ou pulser un relais.",
         "de": "Die Relais einer KMtronic-Karte, ihre Temperaturen und eine Taste zum Schalten oder Pulsen.",
-        "es": "Los relés de una placa KMtronic, sus temperaturas y un botón para conmutar o pulsar un relé."
+        "es": "Relés y temperaturas de una placa KMtronic, y un botón para conmutar un relé o enviarle un impulso."
       },
       "icon": "power",
       "action_timeout_seconds": 30,

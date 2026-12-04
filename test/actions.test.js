@@ -93,7 +93,8 @@ test('pulse scene action: on, then off after its length; green only on success',
   const down = await w.gladys.fake.sceneAction('pulse_relay', { relay: relay4, duration: 1 });
   failure(down, /command not applied/);
   assert.match(down.error.fr, /ne répond pas/);
-  assert.equal(w.pulseTimer.pending.size, 0, 'no pulse end for a failed pulse');
+  // No answer: the board may have taken it, the end is still sent.
+  assert.equal(w.pulseTimer.pending.size, 1, 'the end of an uncertain pulse is still due');
 });
 
 test('pulse: another command cancels the pending end; a new pulse restarts it', async (t) => {
@@ -243,4 +244,31 @@ test('a board not answering since the start, or with an invalid NC list: said as
     await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 1 }),
     /wired on NC/,
   );
+});
+
+test('a pulse whose answer is lost: red, but its end is still sent', async (t) => {
+  const w = await world(t);
+  const id = w.device('board1-2').external_id;
+  const original = w.board.request;
+  w.board.request = async (url, options) => {
+    const answer = await original(url, options);
+    if (url.endsWith('/FF0201')) {
+      throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    }
+    return answer;
+  };
+  const ack = await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 2 });
+  assert.equal(ack.success, false);
+  assert.equal(w.board.relays[2], 1, 'the board took it');
+  w.board.request = original;
+  await w.pulseTimer.fire();
+  assert.equal(w.board.relays[2], 0);
+});
+
+test('a wrong account: no pulse end scheduled (nothing was switched)', async (t) => {
+  const w = await world(t);
+  const id = w.device('board1-2').external_id;
+  w.board.account = ['admin', 'changed'];
+  failure(await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 2 }), /wrong/);
+  assert.equal(w.pulseTimer.pending.size, 0);
 });

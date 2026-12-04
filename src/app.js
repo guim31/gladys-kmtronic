@@ -491,14 +491,18 @@ export function createApp({
    * may take a moment to show it). Throws an ActionFailure; `sent` tells
    * whether the board took the command.
    */
-  async function switchRelay(record, relayId, energise, name) {
+  async function switchRelay(record, relayId, energise, name, { quiet = false } = {}) {
+    const warn = quiet ? logger.debug : logger.warn;
     record.commandSeq += 1;
     try {
       await record.client.setRelay(relayId, energise);
     } catch (err) {
       record.commandSeq += 1;
-      logger.warn(`${label(record)}: relay ${relayId} not switched (${err.message})`);
-      throw new ActionFailure(MESSAGES.commandFailed(name, err.kind ?? 'http'));
+      warn(`${label(record)}: relay ${relayId} not switched (${err.message})`);
+      // No answer (timeout, connection cut): the board may have taken it.
+      throw Object.assign(new ActionFailure(MESSAGES.commandFailed(name, err.kind ?? 'http')), {
+        sent: (err.kind ?? 'unreachable') === 'unreachable' ? 'maybe' : false,
+      });
     }
     record.commandSeq += 1;
     // A board removed from the configuration meanwhile (end of a pulse):
@@ -514,7 +518,7 @@ export function createApp({
     await publishStates(record, { stale: true });
     nudgeWidget();
     if (!confirmed) {
-      logger.warn(`${label(record)}: relay ${relayId} did not confirm the command`);
+      warn(`${label(record)}: relay ${relayId} did not confirm the command`);
       throw Object.assign(new ActionFailure(MESSAGES.notConfirmed(name)), { sent: true });
     }
   }
@@ -536,12 +540,18 @@ export function createApp({
     const record = records.get(pulse.slot) ?? pulse.record;
     const key = `pulse ${externalId}`;
     try {
-      await switchRelay(record, pulse.relayId, pulse.energiseOff, pulse.name);
+      await switchRelay(record, pulse.relayId, pulse.energiseOff, pulse.name, { quiet: true });
       if (pulses.get(externalId) === pulse) pulses.delete(externalId);
       issues.ok(key, `Pulse: ${pulse.name} finally off`);
       logger.info(`Pulse: ${pulse.name} off`);
     } catch {
       if (pulses.get(externalId) !== pulse || stopped) return;
+      if (!records.has(pulse.slot) && pulse.attempt >= 3) {
+        // The board left the configuration and its old address stays silent.
+        pulses.delete(externalId);
+        logger.error(`Pulse: ${pulse.name} could not be switched off (board removed)`);
+        return;
+      }
       issues.fail(key, `Pulse: ${pulse.name} not switched off yet, trying again`);
       const delay = Math.min(timings.pulseRetryMs * 2 ** pulse.attempt, timings.pulseRetryMaxMs);
       pulse.attempt += 1;
@@ -575,8 +585,8 @@ export function createApp({
       try {
         await switchRelay(record, relay.id, inverted ? !on : on, name);
       } catch (err) {
-        // Taken by the board but not confirmed: the end of the pulse is
-        // still due, the relay may be on.
+        // Taken by the board but not confirmed, or no answer at all: the
+        // end of the pulse is still due, the relay may be on.
         if (commandKey !== COMMANDS.PULSE || !err.sent) throw err;
         unconfirmed = err;
       }
