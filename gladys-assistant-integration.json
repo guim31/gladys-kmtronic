@@ -1,177 +1,567 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "KMtronic",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "KMtronic LAN relay boards over the local network: relays, pulses and DS18B20 probes.",
+    "fr": "Cartes relais LAN KMtronic en réseau local : relais, impulsions et sondes DS18B20.",
+    "de": "KMtronic-LAN-Relaiskarten im lokalen Netz: Relais, Impulse und DS18B20-Fühler.",
+    "es": "Placas de relés LAN KMtronic en red local: relés, impulsos y sondas DS18B20."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-kmtronic:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-kmtronic/main/cover.png",
+  "categories": ["energy", "appliances", "environment"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your KMtronic boards",
+        "fr": "Vos cartes KMtronic",
+        "de": "Deine KMtronic-Karten",
+        "es": "Sus placas KMtronic"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Enter the address of each KMtronic LAN board (web relays, temperature monitor) and the account of its web interface (admin / admin by default). Up to three boards. Keep each board in its slot: the slot names its relays in Gladys.",
+        "fr": "Saisissez l'adresse de chaque carte KMtronic LAN (relais web, moniteur de température) et le compte de son interface web (admin / admin par défaut). Jusqu'à trois cartes. Gardez chaque carte à sa place : son numéro nomme ses relais dans Gladys.",
+        "de": "Gib die Adresse jeder KMtronic-LAN-Karte (Web-Relais, Temperaturmonitor) und das Konto ihrer Weboberfläche ein (Standard: admin / admin). Bis zu drei Karten. Lass jede Karte an ihrem Platz: Die Nummer benennt ihre Relais in Gladys.",
+        "es": "Introduzca la dirección de cada placa KMtronic LAN (relés web, monitor de temperatura) y la cuenta de su interfaz web (admin / admin por defecto). Hasta tres placas. Mantenga cada placa en su posición: el número identifica sus relés en Gladys."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://info.kmtronic.com/lan-relays.html",
+          "label": {
+            "en": "KMtronic LAN relays",
+            "fr": "Relais LAN KMtronic",
+            "de": "KMtronic-LAN-Relais",
+            "es": "Relés LAN KMtronic"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "board_1_host",
+      "type": "string",
+      "label": {
+        "en": "Board 1: address",
+        "fr": "Carte 1 : adresse",
+        "de": "Karte 1: Adresse",
+        "es": "Placa 1: dirección"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "IP address or host name, optionally with a port.",
+        "fr": "Adresse IP ou nom d'hôte, éventuellement avec un port.",
+        "de": "IP-Adresse oder Hostname, optional mit Port.",
+        "es": "Dirección IP o nombre de host, opcionalmente con un puerto."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "placeholder": {
+        "en": "e.g. 192.168.1.199",
+        "fr": "ex. 192.168.1.199",
+        "de": "z. B. 192.168.1.199",
+        "es": "p. ej. 192.168.1.199"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "board_1_username",
+      "type": "string",
+      "label": {
+        "en": "Board 1: user name",
+        "fr": "Carte 1 : nom d'utilisateur",
+        "de": "Karte 1: Benutzername",
+        "es": "Placa 1: usuario"
+      },
+      "placeholder": {
+        "en": "admin",
+        "fr": "admin",
+        "de": "admin",
+        "es": "admin"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_1_password",
+      "type": "secret",
+      "label": {
+        "en": "Board 1: password",
+        "fr": "Carte 1 : mot de passe",
+        "de": "Karte 1: Passwort",
+        "es": "Placa 1: contraseña"
+      },
+      "required": false
+    },
+    {
+      "key": "board_1_inverted",
+      "type": "string",
+      "label": {
+        "en": "Board 1: relays wired on NC",
+        "fr": "Carte 1 : relais câblés sur NC",
+        "de": "Karte 1: Relais an NC",
+        "es": "Placa 1: relés cableados en NC"
+      },
+      "description": {
+        "en": "Relays whose load is on the NC contact: Gladys shows them on when the relay is released. Numbers separated by commas, or all.",
+        "fr": "Relais dont la charge est sur le contact NC : Gladys les montre allumés quand le relais est relâché. Numéros séparés par des virgules, ou all.",
+        "de": "Relais, deren Last am NC-Kontakt hängt: Gladys zeigt sie als ein, wenn das Relais abgefallen ist. Nummern mit Kommas getrennt, oder all.",
+        "es": "Relés cuya carga está en el contacto NC: Gladys los muestra encendidos cuando el relé está en reposo. Números separados por comas, o all."
+      },
+      "placeholder": {
+        "en": "e.g. 2, 5",
+        "fr": "ex. 2, 5",
+        "de": "z. B. 2, 5",
+        "es": "p. ej. 2, 5"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_2_host",
+      "type": "string",
+      "label": {
+        "en": "Board 2: address",
+        "fr": "Carte 2 : adresse",
+        "de": "Karte 2: Adresse",
+        "es": "Placa 2: dirección"
+      },
+      "description": {
+        "en": "IP address or host name, optionally with a port.",
+        "fr": "Adresse IP ou nom d'hôte, éventuellement avec un port.",
+        "de": "IP-Adresse oder Hostname, optional mit Port.",
+        "es": "Dirección IP o nombre de host, opcionalmente con un puerto."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.199",
+        "fr": "ex. 192.168.1.199",
+        "de": "z. B. 192.168.1.199",
+        "es": "p. ej. 192.168.1.199"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_2_username",
+      "type": "string",
+      "label": {
+        "en": "Board 2: user name",
+        "fr": "Carte 2 : nom d'utilisateur",
+        "de": "Karte 2: Benutzername",
+        "es": "Placa 2: usuario"
+      },
+      "placeholder": {
+        "en": "admin",
+        "fr": "admin",
+        "de": "admin",
+        "es": "admin"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_2_password",
+      "type": "secret",
+      "label": {
+        "en": "Board 2: password",
+        "fr": "Carte 2 : mot de passe",
+        "de": "Karte 2: Passwort",
+        "es": "Placa 2: contraseña"
+      },
+      "required": false
+    },
+    {
+      "key": "board_2_inverted",
+      "type": "string",
+      "label": {
+        "en": "Board 2: relays wired on NC",
+        "fr": "Carte 2 : relais câblés sur NC",
+        "de": "Karte 2: Relais an NC",
+        "es": "Placa 2: relés cableados en NC"
+      },
+      "description": {
+        "en": "Relays whose load is on the NC contact: Gladys shows them on when the relay is released. Numbers separated by commas, or all.",
+        "fr": "Relais dont la charge est sur le contact NC : Gladys les montre allumés quand le relais est relâché. Numéros séparés par des virgules, ou all.",
+        "de": "Relais, deren Last am NC-Kontakt hängt: Gladys zeigt sie als ein, wenn das Relais abgefallen ist. Nummern mit Kommas getrennt, oder all.",
+        "es": "Relés cuya carga está en el contacto NC: Gladys los muestra encendidos cuando el relé está en reposo. Números separados por comas, o all."
+      },
+      "placeholder": {
+        "en": "e.g. 2, 5",
+        "fr": "ex. 2, 5",
+        "de": "z. B. 2, 5",
+        "es": "p. ej. 2, 5"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_3_host",
+      "type": "string",
+      "label": {
+        "en": "Board 3: address",
+        "fr": "Carte 3 : adresse",
+        "de": "Karte 3: Adresse",
+        "es": "Placa 3: dirección"
+      },
+      "description": {
+        "en": "IP address or host name, optionally with a port.",
+        "fr": "Adresse IP ou nom d'hôte, éventuellement avec un port.",
+        "de": "IP-Adresse oder Hostname, optional mit Port.",
+        "es": "Dirección IP o nombre de host, opcionalmente con un puerto."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.199",
+        "fr": "ex. 192.168.1.199",
+        "de": "z. B. 192.168.1.199",
+        "es": "p. ej. 192.168.1.199"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_3_username",
+      "type": "string",
+      "label": {
+        "en": "Board 3: user name",
+        "fr": "Carte 3 : nom d'utilisateur",
+        "de": "Karte 3: Benutzername",
+        "es": "Placa 3: usuario"
+      },
+      "placeholder": {
+        "en": "admin",
+        "fr": "admin",
+        "de": "admin",
+        "es": "admin"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "board_3_password",
+      "type": "secret",
+      "label": {
+        "en": "Board 3: password",
+        "fr": "Carte 3 : mot de passe",
+        "de": "Karte 3: Passwort",
+        "es": "Placa 3: contraseña"
+      },
+      "required": false
+    },
+    {
+      "key": "board_3_inverted",
+      "type": "string",
+      "label": {
+        "en": "Board 3: relays wired on NC",
+        "fr": "Carte 3 : relais câblés sur NC",
+        "de": "Karte 3: Relais an NC",
+        "es": "Placa 3: relés cableados en NC"
+      },
+      "description": {
+        "en": "Relays whose load is on the NC contact: Gladys shows them on when the relay is released. Numbers separated by commas, or all.",
+        "fr": "Relais dont la charge est sur le contact NC : Gladys les montre allumés quand le relais est relâché. Numéros séparés par des virgules, ou all.",
+        "de": "Relais, deren Last am NC-Kontakt hängt: Gladys zeigt sie als ein, wenn das Relais abgefallen ist. Nummern mit Kommas getrennt, oder all.",
+        "es": "Relés cuya carga está en el contacto NC: Gladys los muestra encendidos cuando el relé está en reposo. Números separados por comas, o all."
+      },
+      "placeholder": {
+        "en": "e.g. 2, 5",
+        "fr": "ex. 2, 5",
+        "de": "z. B. 2, 5",
+        "es": "p. ej. 2, 5"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often the boards are read. A relay switched from elsewhere (its web page, a button) shows in Gladys within this delay.",
+        "fr": "Fréquence de lecture des cartes. Un relais commuté ailleurs (sa page web, un bouton) apparaît dans Gladys dans ce délai.",
+        "de": "Wie oft die Karten gelesen werden. Ein anderswo geschaltetes Relais (Webseite, Taster) erscheint in Gladys innerhalb dieser Zeit.",
+        "es": "Frecuencia de lectura de las placas. Un relé conmutado desde otro lugar (su página web, un botón) aparece en Gladys en este plazo."
+      },
+      "required": false,
+      "default": "10",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "2",
+          "label": {
+            "en": "2 seconds",
+            "fr": "2 secondes",
+            "de": "2 Sekunden",
+            "es": "2 segundos"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5 seconds",
+            "fr": "5 secondes",
+            "de": "5 Sekunden",
+            "es": "5 segundos"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "10 seconds",
+            "fr": "10 secondes",
+            "de": "10 Sekunden",
+            "es": "10 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of names and messages",
+        "fr": "Langue des noms et des messages",
+        "de": "Sprache der Namen und Meldungen",
+        "es": "Idioma de los nombres y mensajes"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Used for the device and feature names (fixed when a device is added) and the messages of scenes.",
+        "fr": "Utilisée pour les noms des appareils et des fonctionnalités (figés à l'ajout d'un appareil) et les messages des scènes.",
+        "de": "Für die Namen der Geräte und Funktionen (beim Hinzufügen festgelegt) und die Meldungen der Szenen.",
+        "es": "Se usa para los nombres de dispositivos y funciones (fijados al añadir un dispositivo) y los mensajes de las escenas."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "fr",
+      "options": [
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
-      "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+      "key": "kmtronic_unreachable",
+      "label": {
+        "en": "KMtronic board stopped answering",
+        "fr": "Carte KMtronic injoignable",
+        "de": "KMtronic-Karte antwortet nicht mehr",
+        "es": "Placa KMtronic dejó de responder"
       },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
-        }
-      ],
+      "description": {
+        "en": "A board that answered stops answering: power cut, network down, unplugged.",
+        "fr": "Une carte qui répondait ne répond plus : coupure de courant, réseau en panne, débranchée.",
+        "de": "Eine Karte, die geantwortet hat, antwortet nicht mehr: Stromausfall, Netzwerk weg, ausgesteckt.",
+        "es": "Una placa que respondía deja de responder: corte de luz, red caída, desenchufada."
+      },
       "variables": [
         {
-          "key": "target",
+          "key": "board",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Board name",
+            "fr": "Nom de la carte",
+            "de": "Name der Karte",
+            "es": "Nombre de la placa"
+          }
+        }
+      ]
+    },
+    {
+      "key": "kmtronic_reachable_again",
+      "label": {
+        "en": "KMtronic board answers again",
+        "fr": "Carte KMtronic de nouveau joignable",
+        "de": "KMtronic-Karte wieder erreichbar",
+        "es": "Placa KMtronic responde de nuevo"
+      },
+      "description": {
+        "en": "A board that stopped answering answers again, e.g. after a power cut: its relays may be back to their power-on state.",
+        "fr": "Une carte qui ne répondait plus répond de nouveau, par ex. après une coupure de courant : ses relais peuvent être revenus à leur état de démarrage.",
+        "de": "Eine Karte, die nicht mehr geantwortet hat, antwortet wieder, z. B. nach einem Stromausfall: Die Relais können im Einschaltzustand sein.",
+        "es": "Una placa que había dejado de responder responde de nuevo, p. ej. tras un corte de luz: sus relés pueden haber vuelto a su estado de arranque."
+      },
+      "variables": [
+        {
+          "key": "board",
+          "type": "string",
+          "label": {
+            "en": "Board name",
+            "fr": "Nom de la carte",
+            "de": "Name der Karte",
+            "es": "Nombre de la placa"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "pulse_relay",
+      "label": {
+        "en": "Pulse a KMtronic relay",
+        "fr": "Impulsion sur un relais KMtronic",
+        "de": "KMtronic-Relais pulsen",
+        "es": "Impulso en un relé KMtronic"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Switch a relay on, then off again after the chosen number of seconds: gate, door strike, bell.",
+        "fr": "Allume un relais puis l'éteint après le nombre de secondes choisi : portail, gâche, sonnette.",
+        "de": "Schaltet ein Relais ein und nach der gewählten Anzahl Sekunden wieder aus: Tor, Türöffner, Klingel.",
+        "es": "Enciende un relé y lo apaga tras el número de segundos elegido: portón, cerradero, timbre."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "relay",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Relay",
+            "fr": "Relais",
+            "de": "Relais",
+            "es": "Relé"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Pulse length (seconds)",
+            "fr": "Durée d'impulsion (secondes)",
+            "de": "Impulsdauer (Sekunden)",
+            "es": "Duración del impulso (segundos)"
+          },
+          "required": true,
+          "default": 1,
+          "min": 1,
+          "max": 3600
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "relays",
+      "label": {
+        "en": "KMtronic relays",
+        "fr": "Relais KMtronic",
+        "de": "KMtronic-Relais",
+        "es": "Relés KMtronic"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "The relays of a KMtronic board, its temperatures, and a button to switch or pulse a relay.",
+        "fr": "Les relais d'une carte KMtronic, ses températures et un bouton pour commuter un relais.",
+        "de": "Die Relais einer KMtronic-Karte, ihre Temperaturen und eine Taste zum Schalten.",
+        "es": "Los relés de una placa KMtronic, sus temperaturas y un botón para conmutar un relé."
+      },
+      "icon": "power",
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Board (any of its devices)",
+            "fr": "Carte (un de ses appareils)",
+            "de": "Karte (eines ihrer Geräte)",
+            "es": "Placa (cualquiera de sus dispositivos)"
+          },
+          "required": false
+        },
+        {
+          "key": "show_temperatures",
+          "type": "boolean",
+          "label": {
+            "en": "Show the temperatures",
+            "fr": "Afficher les températures",
+            "de": "Temperaturen anzeigen",
+            "es": "Mostrar las temperaturas"
+          },
+          "default": true
+        },
+        {
+          "key": "show_control",
+          "type": "boolean",
+          "label": {
+            "en": "Show the control button",
+            "fr": "Afficher le bouton de pilotage",
+            "de": "Steuertaste anzeigen",
+            "es": "Mostrar el botón de control"
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }
