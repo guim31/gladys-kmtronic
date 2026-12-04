@@ -31,15 +31,19 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only: createApp(), register(), connect()
+src/app.js                        refresh cycle (own timer), states, triggers, commands, pulses, handlers
+src/kmtronic/client.js            HTTP client (GET /status.xml, /FFxxyy, Basic auth, one request at a time)
+src/kmtronic/parse.js             status.xml → relays and DS18B20 probes (small tolerant XML reader)
+src/devices.js                    Gladys devices (one per relay, one per probe) and their states
+src/widgets.js                    "KMtronic relays" widget content
+src/i18n.js                       every user-facing text, en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+src/issues.js                     a repeated failure logged once
+gladys-assistant-integration.json manifest: name, config_schema, actions, scenes, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/helpers/fakeKmtronic.js      fake board following the KMtronic documentation
+dev/fake-kmtronic-server.js       the fake board over HTTP, for tests in Docker (not in the image)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
@@ -259,3 +263,46 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## KMtronic : API et choix (04/12/2026)
+
+- **API HTTP** (doc KMtronic : guide W2CR, page « Read Status xml KMtronic WEB relays ») :
+  `GET /status.xml` rend `<response><relay0>…</relay0><relay1>0|1</relay1>…</response>`, **`relay0`
+  réservé** (« do not use », ignoré comme pykmtronic) ; `GET /FF0101` / `/FF0100` énergise / relâche le
+  relais 1 (numéro sur deux chiffres) ; `/relays.cgi?relay=N` bascule (non utilisé : on veut un état
+  voulu, pas un basculement). Basic auth, `admin` / `admin` d'usine. La réponse d'une commande n'est pas
+  documentée : on relit toujours `status.xml` (jusqu'à 3 fois, 300 ms d'écart), et une commande non
+  reflétée est un **échec** (rouge). La relecture d'une commande n'est pas soumise à `commandSeq` (elle
+  est en file derrière sa commande) : sinon des commandes parallèles se déclarent en échec.
+- Le moniteur de température LAN DS18B20 sert le même `status.xml` avec un enfant par sonde
+  (`<id>`, `<name>`, `<temp>`, d'après les exemples PHP/Lua de KMtronic ; le nom de la balise englobante
+  n'est pas documenté : n'importe quel enfant portant `id` + `temp` est pris). 85 °C (valeur de mise
+  sous tension) et hors −55…125 °C = pas de mesure.
+- **Développé sans le matériel**. À confirmer sur une vraie carte : la réponse des `/FFxxyy`, le délai
+  avant que `status.xml` reflète une commande (lu tout de suite après), le nom des balises de sonde.
+- **Identité** : `status.xml` n'a ni série ni MAC. Relais = `kmtronic-relay:board<emplacement>-<n>`
+  (l'emplacement 1 à 3 de la config, documenté « garder chaque carte à sa place ») ; sonde =
+  `kmtronic-sensor:<id 1-Wire>` (unique au monde, suit la sonde).
+- **NC (« reverse » de HA)** : liste de relais par carte (`2, 5`, `all`). Une liste illisible met la carte
+  de côté (message de statut) plutôt que de piloter un relais à l'envers.
+- **Impulsion** : action de scène `pulse_relay` (1 à 3600 s, entier) et commande `pulse` du widget. La
+  fin est un minuteur du conteneur : annulée par toute autre commande sur le relais, réessayée (5 s puis
+  délai doublé, 1 min au plus, sans limite) si la carte ne répond pas, vers l'adresse actuelle de l'emplacement, **envoyée tout de suite à l'arrêt** du conteneur.
+  L'action de scène rend la main dès l'allumage.
+- Pas d'option « autoriser l'extinction » (contrairement à Netio) : piloter un relais est l'objet même
+  de l'intégration ; la doc (section Sécurité) déconseille d'exposer un portail aux assistants vocaux.
+- Requêtes à une carte **sérialisées**, 100 ms entre deux (comme pykmtronic) : petit serveur embarqué.
+- Températures publiées au plus une fois par minute, relais tout de suite ; heartbeat 6 h.
+
+## Tests in Docker
+
+```bash
+sg docker -c 'docker build -t gladys-test-kmtronic .'
+sg docker -c 'docker network create gladys-test-kmtronic'
+sg docker -c 'docker run -d --name gladys-test-kmtronic-fake --network gladys-test-kmtronic \
+  -v "$PWD":/src:ro -w /src -e KMTRONIC_ACCOUNT=admin:secret mirror.gcr.io/library/node:24-alpine \
+  node dev/fake-kmtronic-server.js'
+```
+
+Puis l'image de l'intégration, contraintes du bac à sable (`--cap-drop ALL --read-only --memory 256m`
+…), sur ce réseau. Tout supprimer à la fin.

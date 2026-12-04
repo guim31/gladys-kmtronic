@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response>
+<sensor1><id>28FF4A1B2C3D0001</id><name>Boiler room</name><temp>21.50</temp></sensor1>
+<sensor2><id>28FF4A1B2C3D0002</id><name>Outside</name><temp>-3.25</temp></sensor2>
+<sensor3><id>28FF4A1B2C3D0003</id><name></name><temp>85.00</temp></sensor3>
+</response>

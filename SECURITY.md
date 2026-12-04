@@ -30,6 +30,15 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+- The integration stores nothing in `/data`. The address, user name and
+  password of each board stay in the configuration of Gladys; the password is
+  never written to the logs.
+- It talks only to the board addresses entered by the user, over plain HTTP on
+  the local network (the KMtronic boards have no encryption): anyone on that
+  network can see the Basic credentials. Keep the boards on a trusted network.
+- A relay can drive a gate, a heater or a lock: a problem that switches a relay
+  unexpectedly is in scope.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the KMtronic boards and their firmware.
