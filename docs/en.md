@@ -79,8 +79,9 @@ number of seconds (1 to 3600). The widget button offers the same. Good to know:
 
 - the scene goes on at once, without waiting for the end of the pulse;
 - another command on the same relay (the switch, another pulse) replaces the pending end;
-- if the board does not answer at the end of the pulse, the integration tries again every 5 seconds
-  for a minute;
+- if the board does not answer at the end of the pulse, the integration tries again 5 seconds
+  later, then less and less often (every minute at most), until it works or another command on the
+  relay replaces it;
 - if the integration stops during a pulse (update, restart of Gladys), the relay is switched off at
   once.
 
@@ -94,6 +95,8 @@ Add the **KMtronic relays** widget to a dashboard. Its settings:
 - **Show the temperatures**: the probes of the board, four at most;
 - **Show the control button**: a button that opens a form to choose a relay, a command (switch on,
   switch off, pulse) and the length of the pulse.
+
+The list shows ten relays at most (the first ten of a larger board).
 
 The widget shows the names you gave the devices in Gladys. It never sends a request to the board: it
 shows the last reading.
@@ -137,7 +140,8 @@ relay to a voice assistant.
 - Developed without the hardware, from the KMtronic documentation: feedback welcome.
 - Up to three boards; the KMtronic USB, RS485 and Modbus relay boards are not supported (LAN only).
 - The digital inputs of some boards are not read: their status page does not document them.
-- HTTP only, with the account of the web page: the boards have no encryption.
+- HTTP, with the account of the web page: the boards have no encryption (an address typed with
+  `https://` is accepted, its certificate is not checked).
 
 ## Data and network
 

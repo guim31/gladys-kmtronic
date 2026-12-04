@@ -52,6 +52,10 @@ test('temperature monitor: probes by 1-Wire id, name, temperature; 85 °C is no 
     { id: '28ff4a1b2c3d0002', name: 'Outside', temperature: -3.25 },
     { id: '28ff4a1b2c3d0003', name: null, temperature: null },
   ]);
+  assert.deepEqual(
+    parseStatus('<response><s><id>28-FF4A1B2C3D0009</id><temp>1.0</temp></s></response>').sensors,
+    [{ id: '28ff4a1b2c3d0009', name: null, temperature: 1 }],
+  );
   assert.equal(parseTemperature('21,5'), 21.5);
   assert.equal(parseTemperature('---'), null);
   assert.equal(parseTemperature(''), null);
@@ -70,6 +74,7 @@ test('anything else is not a status page', () => {
   ]) {
     assert.equal(parseStatus(text), null, text);
   }
+  assert.equal(parseXml('<a><![CDATA[x &amp; <y>]]></a>').text, 'x &amp; <y>');
   assert.deepEqual(parseXml('<a x="1"><b>1 &amp; 2</b><c/></a>'), {
     tag: 'a',
     text: '',

@@ -119,6 +119,7 @@ test('connection status and action messages, built with values as long as real o
     'unknownRelay',
     'unknownCommand',
     'invalidDuration',
+    'stopping',
   ]) {
     checkText(MESSAGES[key], `MESSAGES.${key}`, 200);
   }

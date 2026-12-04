@@ -82,8 +82,9 @@ segundos elegido (de 1 a 3600). El botón del widget ofrece lo mismo. Conviene s
 
 - la escena continúa de inmediato, sin esperar el final del impulso;
 - otra orden sobre el mismo relé (el interruptor, otro impulso) sustituye el final previsto;
-- si la placa no responde al final del impulso, la integración lo reintenta cada 5 segundos durante
-  un minuto;
+- si la placa no responde al final del impulso, la integración lo reintenta 5 segundos
+  después, y luego cada vez menos a menudo (como máximo una vez por minuto), hasta lograrlo o hasta
+  que otra orden sobre el relé lo sustituya;
 - si la integración se detiene durante un impulso (actualización, reinicio de Gladys), el relé se
   apaga en el acto.
 
@@ -97,6 +98,8 @@ Añada el widget **Relés KMtronic** a un panel. Sus ajustes:
 - **Mostrar las temperaturas**: las sondas de la placa, cuatro como máximo;
 - **Mostrar el botón de control**: un botón que abre un formulario para elegir un relé, una orden
   (encender, apagar, impulso) y la duración del impulso.
+
+La lista muestra diez relés como máximo (los diez primeros de una placa más grande).
 
 El widget muestra los nombres que dio a los dispositivos en Gladys. Nunca consulta la placa: muestra
 la última lectura.
@@ -141,7 +144,8 @@ del panel, y no exponga el relé a un asistente de voz.
   bienvenidos.
 - Hasta tres placas; las placas de relés KMtronic USB, RS485 y Modbus no son compatibles (solo LAN).
 - Las entradas digitales de algunas placas no se leen: su página de estado no las documenta.
-- Solo HTTP, con la cuenta de la página web: las placas no cifran.
+- HTTP, con la cuenta de la página web: las placas no cifran (se acepta una dirección escrita con
+  `https://`, sin comprobar su certificado).
 
 ## Datos y red
 

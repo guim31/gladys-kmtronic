@@ -34,7 +34,6 @@ import {
   parseDeviceId,
   relayIds,
   relayName,
-  relayOn,
   sensorIds,
   sensorName,
 } from './devices.js';
@@ -59,9 +58,14 @@ export const TIMINGS = {
   // An unchanged value is published again after this long (Gladys shows
   // "no recent value" past 48 hours).
   heartbeatMs: 6 * 60 * 60 * 1000,
-  // The end of a pulse that failed (board unreachable) is tried again.
+  // The end of a pulse that failed (board unreachable) is tried again,
+  // 5 s later, then twice as late each time, every minute at most, until
+  // it works or another command on the relay replaces it.
   pulseRetryMs: 5000,
-  pulseRetries: 12,
+  pulseRetryMaxMs: 60 * 1000,
+  // A command not yet shown by status.xml is read again this often.
+  confirmRetries: 2,
+  confirmRetryMs: 300,
 };
 
 /**
@@ -100,6 +104,7 @@ export function pulseSeconds(value) {
  * @param {boolean} [options.timers] run the refresh timer (tests drive cycles by hand)
  * @param {{ set: Function, clear: Function }} [options.pulseTimer] timers of the pulses
  * @param {number} [options.gapMs] pause between two requests to a board
+ * @param {(ms: number) => Promise<void>} [options.sleep] the wait between two read-backs
  * @param {object} [options.timings] TIMINGS overrides
  */
 export function createApp({
@@ -110,6 +115,7 @@ export function createApp({
   timers = true,
   pulseTimer = { set: setTimeout, clear: clearTimeout },
   gapMs = 100,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timings: timingOverrides,
 }) {
   const timings = { ...TIMINGS, ...timingOverrides };
@@ -126,6 +132,8 @@ export function createApp({
   const transports = new Map();
   /** Pending pulse ends, by relay device external id. */
   const pulses = new Map();
+  /** Commands under way (stop() waits for them). */
+  const inflight = new Set();
 
   // --- Records ---------------------------------------------------------------------
 
@@ -268,8 +276,10 @@ export function createApp({
   }
 
   /** The states of a board, for the devices the user added. */
-  async function publishStates(record, { force = false } = {}) {
-    if (!record.status || record.error) return;
+  async function publishStates(record, { force = false, stale = false } = {}) {
+    // `stale`: the last known states even when the last read failed (the
+    // dashboard toggle must go back to the real position).
+    if (!record.status || (record.error && !stale)) return;
     const { features } = created();
     const measuresDue = force || now() - record.measuresAt >= timings.measuresEveryMs;
     const states = buildStates(gladys, record.board, record.status)
@@ -436,33 +446,57 @@ export function createApp({
 
   // --- Commands ---------------------------------------------------------------------
 
-  /** The record and relay of a relay device external id. */
-  function relayOf(externalId) {
+  /**
+   * The record and relay of a relay device external id, or the reason why
+   * there is none (a multi-language text).
+   */
+  function lookupRelay(externalId) {
     const target = parseDeviceId(gladys, externalId);
-    if (!target || target.kind !== 'relay') return null;
+    const unknown = config.boards.length ? MESSAGES.unknownRelay : MESSAGES.notConfigured;
+    if (!target || target.kind !== 'relay') return { failure: unknown };
+    if (config.invalidInverted.includes(target.slot)) return { failure: MESSAGES.invalidInverted };
+    if (config.invalidSlots.includes(target.slot)) return { failure: MESSAGES.invalidHost };
     const record = records.get(target.slot);
-    const relay = record?.status?.relays.find((entry) => entry.id === target.relay);
-    return relay ? { record, relay } : null;
+    if (!record) return { failure: unknown };
+    if (!record.status) {
+      return { failure: errorOf(nameOf(record), record.error?.kind ?? 'unreachable') };
+    }
+    const relay = record.status.relays.find((entry) => entry.id === target.relay);
+    return relay ? { record, relay } : { failure: MESSAGES.unknownRelay };
   }
 
   function cancelPulse(externalId) {
     const pulse = pulses.get(externalId);
     if (pulse) {
-      pulseTimer.clear(pulse.handle);
+      if (pulse.handle !== null) pulseTimer.clear(pulse.handle);
       pulses.delete(externalId);
     }
   }
 
+  /** Read a board right after a command: always applied (it is queued after the command). */
+  async function readBack(record) {
+    try {
+      const status = await record.client.read();
+      if (!record.dropped) await applyStatus(record, status);
+      return status;
+    } catch (err) {
+      if (!err.kind) throw err;
+      logger.debug(`${label(record)}: read after a command failed (${err.message})`);
+      return null;
+    }
+  }
+
   /**
-   * Switch a relay to a logical state and read it back.
-   * @returns {Promise<void>} throws an ActionFailure
+   * Energise or release a relay, then read it back (a few times: the board
+   * may take a moment to show it). Throws an ActionFailure; `sent` tells
+   * whether the board took the command.
    */
-  async function switchRelay(record, relayId, on, name) {
-    const energise = isInverted(record.board, relayId) ? !on : on;
+  async function switchRelay(record, relayId, energise, name) {
     record.commandSeq += 1;
     try {
       await record.client.setRelay(relayId, energise);
     } catch (err) {
+      record.commandSeq += 1;
       logger.warn(`${label(record)}: relay ${relayId} not switched (${err.message})`);
       throw new ActionFailure(MESSAGES.commandFailed(name, err.kind ?? 'http'));
     }
@@ -470,33 +504,49 @@ export function createApp({
     // A board removed from the configuration meanwhile (end of a pulse):
     // the command went through, there is nothing to read back.
     if (record.dropped) return;
-    await read(record);
-    await publishStates(record);
+    let confirmed = false;
+    for (let attempt = 0; attempt <= timings.confirmRetries && !confirmed; attempt += 1) {
+      if (attempt > 0) await sleep(timings.confirmRetryMs);
+      const status = await readBack(record);
+      const relay = status?.relays.find((entry) => entry.id === relayId);
+      confirmed = relay?.energised === energise;
+    }
+    await publishStates(record, { stale: true });
     nudgeWidget();
-    const relay = record.status?.relays.find((entry) => entry.id === relayId);
-    if (record.error || !relay || relayOn(record.board, relay) !== on) {
+    if (!confirmed) {
       logger.warn(`${label(record)}: relay ${relayId} did not confirm the command`);
-      throw new ActionFailure(MESSAGES.notConfirmed(name));
+      throw Object.assign(new ActionFailure(MESSAGES.notConfirmed(name)), { sent: true });
     }
   }
 
-  /** The end of a pulse: switch the relay off, retried while the board is away. */
-  function schedulePulseEnd(externalId, record, relayId, name, delayMs, attempt = 0) {
-    const handle = pulseTimer.set(async () => {
-      if (pulses.get(externalId)?.handle !== handle) return;
-      pulses.delete(externalId);
-      try {
-        await switchRelay(record, relayId, false, name);
-        logger.info(`Pulse: ${name} off`);
-      } catch {
-        if (stopped || attempt >= timings.pulseRetries) {
-          logger.error(`Pulse: ${name} could not be switched off`);
-          return;
-        }
-        schedulePulseEnd(externalId, record, relayId, name, timings.pulseRetryMs, attempt + 1);
-      }
-    }, delayMs);
-    pulses.set(externalId, { handle, record, relayId, name });
+  function schedulePulseEnd(externalId, pulse, delayMs) {
+    pulse.handle = pulseTimer.set(() => endPulse(externalId, pulse), delayMs);
+  }
+
+  /**
+   * The end of a pulse: release (or energise, on NC) the relay. While the
+   * board does not answer, tried again, less and less often, until it
+   * works or another command on the relay replaces it. The pulse stays in
+   * `pulses` during an attempt, so that a newer command cancels the retry.
+   */
+  async function endPulse(externalId, pulse) {
+    if (pulses.get(externalId) !== pulse) return;
+    pulse.handle = null;
+    // The board of today in that slot (its address may have been corrected).
+    const record = records.get(pulse.slot) ?? pulse.record;
+    const key = `pulse ${externalId}`;
+    try {
+      await switchRelay(record, pulse.relayId, pulse.energiseOff, pulse.name);
+      if (pulses.get(externalId) === pulse) pulses.delete(externalId);
+      issues.ok(key, `Pulse: ${pulse.name} finally off`);
+      logger.info(`Pulse: ${pulse.name} off`);
+    } catch {
+      if (pulses.get(externalId) !== pulse || stopped) return;
+      issues.fail(key, `Pulse: ${pulse.name} not switched off yet, trying again`);
+      const delay = Math.min(timings.pulseRetryMs * 2 ** pulse.attempt, timings.pulseRetryMaxMs);
+      pulse.attempt += 1;
+      schedulePulseEnd(externalId, pulse, delay);
+    }
   }
 
   /**
@@ -504,6 +554,7 @@ export function createApp({
    * @returns {Promise<object>} the success message
    */
   async function command(externalId, commandKey, origin, duration) {
+    if (stopped) throw new ActionFailure(MESSAGES.stopping);
     if (!Object.values(COMMANDS).includes(commandKey)) {
       throw new ActionFailure(MESSAGES.unknownCommand);
     }
@@ -511,19 +562,44 @@ export function createApp({
     if (commandKey === COMMANDS.PULSE && seconds === null) {
       throw new ActionFailure(MESSAGES.invalidDuration);
     }
-    const found = relayOf(externalId);
-    if (!found) {
-      throw new ActionFailure(
-        config.boards.length ? MESSAGES.unknownRelay : MESSAGES.notConfigured,
-      );
-    }
+    const found = lookupRelay(externalId);
+    if (found.failure) throw new ActionFailure(found.failure);
     const { record, relay } = found;
     const name = relayDisplayName(record.board.slot, relay.id).slice(0, 60);
+    const inverted = isInverted(record.board, relay.id);
+    const on = commandKey !== COMMANDS.OFF;
     logger.info(`${origin}: ${commandKey}${seconds ? ` ${seconds} s` : ''} ${name}`);
     cancelPulse(externalId);
-    await switchRelay(record, relay.id, commandKey !== COMMANDS.OFF, name);
-    if (commandKey === COMMANDS.PULSE) {
-      schedulePulseEnd(externalId, record, relay.id, name, seconds * 1000);
+    const job = (async () => {
+      let unconfirmed = null;
+      try {
+        await switchRelay(record, relay.id, inverted ? !on : on, name);
+      } catch (err) {
+        // Taken by the board but not confirmed: the end of the pulse is
+        // still due, the relay may be on.
+        if (commandKey !== COMMANDS.PULSE || !err.sent) throw err;
+        unconfirmed = err;
+      }
+      if (commandKey === COMMANDS.PULSE) {
+        const pulse = {
+          slot: record.board.slot,
+          record,
+          relayId: relay.id,
+          energiseOff: inverted,
+          name,
+          attempt: 0,
+          handle: null,
+        };
+        pulses.set(externalId, pulse);
+        schedulePulseEnd(externalId, pulse, seconds * 1000);
+      }
+      if (unconfirmed) throw unconfirmed;
+    })();
+    inflight.add(job);
+    try {
+      await job;
+    } finally {
+      inflight.delete(job);
     }
     return MESSAGES.done(name, commandKey, seconds);
   }
@@ -552,10 +628,10 @@ export function createApp({
         await command(device.external_id, wanted === 1 ? COMMANDS.ON : COMMANDS.OFF, 'Switch');
       } catch (err) {
         // The dashboard flipped its toggle already: send the real state again.
-        const found = relayOf(device.external_id);
-        if (found) {
+        const { record } = lookupRelay(device.external_id);
+        if (record) {
           gladys.forgetPublishedStates?.(feature.external_id);
-          await publishStates(found.record, { force: true });
+          await publishStates(record, { force: true, stale: true });
         }
         throw err instanceof ActionFailure ? new Error(pick(err.message, config.language)) : err;
       }
@@ -695,18 +771,20 @@ export function createApp({
       clearTimeout(timer);
       timer = null;
       await running;
+      // A command under way may still start a pulse: wait for it.
+      await Promise.allSettled([...inflight]);
       // A pulse still running is ended now: its relay must not stay on.
       const pending = [...pulses.values()];
       pulses.clear();
       await Promise.all(
-        pending.map(async ({ handle, record, relayId, name }) => {
-          pulseTimer.clear(handle);
+        pending.map(async (pulse) => {
+          if (pulse.handle !== null) pulseTimer.clear(pulse.handle);
+          const record = records.get(pulse.slot) ?? pulse.record;
           try {
-            const energise = isInverted(record.board, relayId);
-            await record.client.setRelay(relayId, energise);
-            logger.info(`Pulse: ${name} off (stopping)`);
+            await record.client.setRelay(pulse.relayId, pulse.energiseOff);
+            logger.info(`Pulse: ${pulse.name} off (stopping)`);
           } catch (err) {
-            logger.error(`Pulse: ${name} could not be switched off (${err.message})`);
+            logger.error(`Pulse: ${pulse.name} could not be switched off (${err.message})`);
           }
         }),
       );

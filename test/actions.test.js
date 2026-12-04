@@ -7,7 +7,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, slot1 } from './helpers/world.js';
+import { createFakeBoard, fixture } from './helpers/fakeKmtronic.js';
+import { ACCOUNT, HOST_1, HOST_2, createWorld, slot1 } from './helpers/world.js';
 
 async function world(t, options) {
   const w = await createWorld(options);
@@ -156,4 +157,90 @@ test('test the connection: green with what was found, red with what failed', asy
 
   await w.gladys.fake.configUpdated({});
   failure(await w.gladys.fake.action('test_connection', {}), /Enter the address/);
+});
+
+test('commands in parallel on one board are all confirmed (a scene, "everything on")', async (t) => {
+  const w = await world(t);
+  const relays = [1, 2, 3, 4, 5, 6].map((n) => w.device(`board1-${n}`));
+  const acks = await Promise.all(
+    relays.map((device) => w.gladys.fake.setValue(device, stateFeature(device), 1)),
+  );
+  assert.deepEqual(
+    acks.map((ack) => ack.success),
+    [true, true, true, true, true, true],
+  );
+  for (const n of [1, 2, 3, 4, 5, 6]) assert.equal(w.state(`board1-${n}`, 'state'), 1);
+});
+
+test('a board slow to show a command is read again before saying it failed', async (t) => {
+  const w = await world(t);
+  const relay1 = w.device('board1-1');
+  const original = w.board.handle;
+  let lagging = 1;
+  w.board.handle = (path, headers) => {
+    if (path === '/status.xml' && lagging > 0) {
+      lagging -= 1;
+      return { status: 200, body: w.board.page().replace('<relay1>1', '<relay1>0') };
+    }
+    return original(path, headers);
+  };
+  assert.equal((await w.gladys.fake.setValue(relay1, stateFeature(relay1), 1)).success, true);
+});
+
+test('a pulse end failing does not override a newer command; retried until it works', async (t) => {
+  const w = await world(t);
+  const relay3 = w.device('board1-3');
+  await w.gladys.fake.sceneAction('pulse_relay', { relay: relay3.external_id, duration: 2 });
+  w.board.down = true;
+  for (let i = 0; i < 20; i += 1) await w.pulseTimer.fire();
+  const delays = [...w.pulseTimer.pending.values()].map((timer) => timer.ms);
+  assert.deepEqual(delays, [60_000], 'still retried, at most once a minute');
+  assert.equal(w.logs.at('warn').filter((l) => /Pulse/.test(l.text)).length, 1, 'said once');
+  w.board.down = false;
+  // The user switches it on meanwhile: the pending end is dropped.
+  await w.gladys.fake.setValue(relay3, stateFeature(relay3), 1);
+  assert.equal(w.pulseTimer.pending.size, 0);
+  assert.equal(w.board.relays[3], 1);
+});
+
+test('a pulse end goes to the corrected address of its board', async (t) => {
+  const moved = createFakeBoard(fixture('lan-8-relays'), ACCOUNT);
+  const w = await world(t, {
+    boards: { [HOST_1]: createFakeBoard(fixture('lan-8-relays'), ACCOUNT), [HOST_2]: moved },
+  });
+  await w.gladys.fake.sceneAction('pulse_relay', {
+    relay: w.device('board1-1').external_id,
+    duration: 5,
+  });
+  w.board.down = true;
+  moved.relays[1] = 1; // same board, new address
+  await w.gladys.fake.configUpdated(slot1({ board_1_host: HOST_2 }));
+  await w.pulseTimer.fire();
+  assert.equal(moved.relays[1], 0);
+});
+
+test('stopping during a pulse command: the relay is not left on, new commands refused', async () => {
+  const w = await createWorld();
+  const id = w.device('board1-8').external_id;
+  w.board.relays[8] = 0;
+  const pending = w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 600 });
+  await w.app.stop();
+  assert.equal((await pending).success, true, 'the pulse had started');
+  assert.ok(w.board.requests.includes('/FF0801'));
+  assert.equal(w.board.relays[8], 0);
+  assert.equal(w.pulseTimer.pending.size, 0);
+  failure(await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 1 }), /stopping/);
+});
+
+test('a board not answering since the start, or with an invalid NC list: said as such', async (t) => {
+  const w = await world(t, { create: false });
+  const id = w.device('board1-1').external_id;
+  w.board.down = true;
+  await w.gladys.fake.configUpdated(slot1({ board_1_password: 'other' }));
+  failure(await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 1 }), /answer/);
+  await w.gladys.fake.configUpdated(slot1({ board_1_inverted: '2,x' }));
+  failure(
+    await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 1 }),
+    /wired on NC/,
+  );
 });

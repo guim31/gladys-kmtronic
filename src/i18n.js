@@ -208,6 +208,12 @@ export const MESSAGES = {
         language,
       ),
     ),
+  stopping: {
+    en: 'The integration is stopping: try again in a moment.',
+    fr: "L'intégration s'arrête : réessayez dans un instant.",
+    de: 'Die Integration wird beendet: Versuche es gleich noch einmal.',
+    es: 'La integración se está deteniendo: inténtelo de nuevo en un momento.',
+  },
   notConfirmed: (name) => ({
     en: `${name}: the board did not confirm the new state.`,
     fr: `${name} : la carte n'a pas confirmé le nouvel état.`,

@@ -271,7 +271,9 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   réservé** (« do not use », ignoré comme pykmtronic) ; `GET /FF0101` / `/FF0100` énergise / relâche le
   relais 1 (numéro sur deux chiffres) ; `/relays.cgi?relay=N` bascule (non utilisé : on veut un état
   voulu, pas un basculement). Basic auth, `admin` / `admin` d'usine. La réponse d'une commande n'est pas
-  documentée : on relit toujours `status.xml`, et une commande non reflétée est un **échec** (rouge).
+  documentée : on relit toujours `status.xml` (jusqu'à 3 fois, 300 ms d'écart), et une commande non
+  reflétée est un **échec** (rouge). La relecture d'une commande n'est pas soumise à `commandSeq` (elle
+  est en file derrière sa commande) : sinon des commandes parallèles se déclarent en échec.
 - Le moniteur de température LAN DS18B20 sert le même `status.xml` avec un enfant par sonde
   (`<id>`, `<name>`, `<temp>`, d'après les exemples PHP/Lua de KMtronic ; le nom de la balise englobante
   n'est pas documenté : n'importe quel enfant portant `id` + `temp` est pris). 85 °C (valeur de mise
@@ -284,8 +286,8 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - **NC (« reverse » de HA)** : liste de relais par carte (`2, 5`, `all`). Une liste illisible met la carte
   de côté (message de statut) plutôt que de piloter un relais à l'envers.
 - **Impulsion** : action de scène `pulse_relay` (1 à 3600 s, entier) et commande `pulse` du widget. La
-  fin est un minuteur du conteneur : annulée par toute autre commande sur le relais, réessayée toutes
-  les 5 s pendant 1 min si la carte ne répond pas, **envoyée tout de suite à l'arrêt** du conteneur.
+  fin est un minuteur du conteneur : annulée par toute autre commande sur le relais, réessayée (5 s puis
+  délai doublé, 1 min au plus, sans limite) si la carte ne répond pas, vers l'adresse actuelle de l'emplacement, **envoyée tout de suite à l'arrêt** du conteneur.
   L'action de scène rend la main dès l'allumage.
 - Pas d'option « autoriser l'extinction » (contrairement à Netio) : piloter un relais est l'objet même
   de l'intégration ; la doc (section Sécurité) déconseille d'exposer un portail aux assistants vocaux.

@@ -84,8 +84,9 @@ Sekunden (1 bis 3600) wieder aus. Die Taste des Widgets bietet dasselbe. Gut zu 
 - die Szene läuft sofort weiter, ohne auf das Ende des Impulses zu warten;
 - ein anderer Befehl für dasselbe Relais (der Schalter, ein weiterer Impuls) ersetzt das geplante
   Ende;
-- antwortet die Karte am Ende des Impulses nicht, versucht es die Integration eine Minute lang alle
-  5 Sekunden erneut;
+- antwortet die Karte am Ende des Impulses nicht, versucht es die Integration 5 Sekunden
+  später erneut, dann immer seltener (höchstens einmal pro Minute), bis es klappt oder ein anderer
+  Befehl für das Relais es ersetzt;
 - stoppt die Integration während eines Impulses (Update, Neustart von Gladys), wird das Relais sofort
   ausgeschaltet.
 
@@ -99,6 +100,8 @@ Füge das Widget **KMtronic-Relais** zu einem Dashboard hinzu. Seine Einstellung
 - **Temperaturen anzeigen**: die Fühler der Karte, höchstens vier;
 - **Steuertaste anzeigen**: eine Taste, die ein Formular öffnet, um ein Relais, einen Befehl
   (Einschalten, Ausschalten, Impuls) und die Impulsdauer zu wählen.
+
+Die Liste zeigt höchstens zehn Relais (die ersten zehn einer größeren Karte).
 
 Das Widget zeigt die Namen, die du den Geräten in Gladys gegeben hast. Es fragt die Karte nie ab: Es
 zeigt den letzten Messwert.
@@ -144,7 +147,8 @@ Dashboard, und gib das Relais keinem Sprachassistenten frei.
 - Bis zu drei Karten; die USB-, RS485- und Modbus-Relaiskarten von KMtronic werden nicht unterstützt
   (nur LAN).
 - Die digitalen Eingänge mancher Karten werden nicht gelesen: Die Statusseite dokumentiert sie nicht.
-- Nur HTTP, mit dem Konto der Webseite: Die Karten verschlüsseln nicht.
+- HTTP, mit dem Konto der Webseite: Die Karten verschlüsseln nicht (eine mit `https://`
+  eingegebene Adresse wird angenommen, ihr Zertifikat nicht geprüft).
 
 ## Daten und Netzwerk
 

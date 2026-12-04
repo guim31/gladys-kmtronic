@@ -101,6 +101,7 @@ export async function createWorld({
     timers,
     pulseTimer,
     gapMs: 0,
+    sleep: async () => {},
   });
   app.register();
   await gladys.connect();

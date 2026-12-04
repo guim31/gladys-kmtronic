@@ -49,7 +49,9 @@ export function parseXml(text) {
   const source = String(text ?? '')
     .replace(/<\?[\s\S]*?\?>/g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, data) => data.replace(/</g, '&lt;'));
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, data) =>
+      data.replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+    );
   const token = /<(\/?)([A-Za-z_][\w.-]*)[^>]*?(\/?)>|([^<]+)/g;
   const root = { tag: null, text: '', children: [] };
   const stack = [root];
@@ -114,8 +116,9 @@ export function parseStatus(text) {
       child.children.find((element) => element.tag.toLowerCase() === name)?.text ?? null;
     const sensorId = field('id');
     if (sensorId !== null && field('temp') !== null) {
-      // The 1-Wire ROM id: 16 hex digits, unique in the world.
-      const id = sensorId.toLowerCase();
+      // The 1-Wire ROM id: 16 hex digits, unique in the world (written
+      // 28-FF... or 28:FF... by some tools).
+      const id = sensorId.toLowerCase().replace(/[^0-9a-f]/g, '');
       if (/^[0-9a-f]{16}$/.test(id) && !sensors.has(id)) {
         sensors.set(id, {
           id,

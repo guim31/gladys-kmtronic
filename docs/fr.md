@@ -85,8 +85,9 @@ nombre de secondes choisi (de 1 à 3600). Le bouton du widget propose la même c
 - la scène continue tout de suite, sans attendre la fin de l'impulsion ;
 - une autre commande sur le même relais (l'interrupteur, une autre impulsion) remplace la fin
   prévue ;
-- si la carte ne répond pas à la fin de l'impulsion, l'intégration réessaie toutes les 5 secondes
-  pendant une minute ;
+- si la carte ne répond pas à la fin de l'impulsion, l'intégration réessaie 5 secondes
+  plus tard, puis de moins en moins souvent (une fois par minute au plus), jusqu'à réussir ou
+  jusqu'à ce qu'une autre commande sur le relais la remplace ;
 - si l'intégration s'arrête pendant une impulsion (mise à jour, redémarrage de Gladys), le relais
   est éteint aussitôt.
 
@@ -101,6 +102,8 @@ Ajoutez le widget **Relais KMtronic** à un tableau de bord. Ses réglages :
 - **Afficher les températures** : les sondes de la carte, quatre au plus ;
 - **Afficher le bouton de pilotage** : un bouton qui ouvre un formulaire pour choisir un relais,
   une commande (allumer, éteindre, impulsion) et la durée de l'impulsion.
+
+La liste montre dix relais au plus (les dix premiers d'une carte plus grande).
 
 Le widget affiche les noms donnés aux appareils dans Gladys. Il n'interroge jamais la carte : il
 montre la dernière lecture.
@@ -148,7 +151,8 @@ l'interrupteur du tableau de bord, et n'exposez pas le relais à un assistant vo
   charge (LAN seulement).
 - Les entrées numériques de certaines cartes ne sont pas lues : leur page d'état ne les documente
   pas.
-- HTTP seulement, avec le compte de la page web : les cartes ne chiffrent pas.
+- HTTP, avec le compte de la page web : les cartes ne chiffrent pas (une adresse saisie avec
+  `https://` est acceptée, son certificat n'est pas vérifié).
 
 ## Données et réseau
 
