@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
 ### Added
 
 - KMtronic LAN relay boards (LAN Ethernet IP 1/2/4/8 relays, WEB relays) over
@@ -23,3 +25,6 @@ the notes of the version's GitHub Release.
   switch or pulse a relay.
 - Scene triggers when a board stops answering and answers again.
 - Texts and documentation in English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-kmtronic/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-kmtronic/releases/tag/v1.0.0
